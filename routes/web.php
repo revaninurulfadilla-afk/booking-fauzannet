@@ -1,11 +1,17 @@
 <?php
 
 use App\Http\Controllers\Admin\BerandaController as AdminBeranda;
+use App\Http\Controllers\Admin\PengajuanController;
+use App\Http\Controllers\Admin\RefundController;
+use App\Http\Controllers\Admin\DataBookingController;
+use App\Http\Controllers\Admin\StatusPcController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\MidtransController;
 use App\Http\Controllers\Owner\BerandaController as OwnerBeranda;
+use App\Http\Controllers\Owner\LaporanController;
 use App\Http\Controllers\PembatalanController;
+use App\Http\Controllers\ProfilController;
 use App\Http\Controllers\StatusController;
 use App\Http\Middleware\EnsureRole;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
@@ -36,12 +42,37 @@ Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.proses');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-// Admin (wajib login sebagai admin). Halaman pengajuan menyusul di tahap berikutnya.
-Route::middleware(['auth', EnsureRole::class . ':admin'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/', [AdminBeranda::class, 'index'])->name('beranda');
+// Profil (admin & owner yang sudah login)
+Route::middleware('auth')->group(function () {
+    Route::get('/profil', [ProfilController::class, 'show'])->name('profil');
+    Route::post('/profil/nama', [ProfilController::class, 'ubahNama'])->name('profil.nama');
+    Route::post('/profil/password', [ProfilController::class, 'ubahPassword'])->name('profil.password');
 });
 
-// Owner (wajib login sebagai owner). Halaman laporan menyusul di tahap berikutnya.
+// Admin (wajib login sebagai admin)
+Route::middleware(['auth', EnsureRole::class . ':admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/', [AdminBeranda::class, 'index'])->name('beranda');
+
+    Route::get('/booking', [DataBookingController::class, 'index'])->name('booking.index');
+    Route::get('/booking/{booking}', [DataBookingController::class, 'show'])->name('booking.show');
+    Route::post('/booking/{booking}/selesai', [DataBookingController::class, 'selesai'])->name('booking.selesai');
+
+    Route::get('/status-pc', [StatusPcController::class, 'index'])->name('pc.index');
+    Route::post('/status-pc/{pc}', [StatusPcController::class, 'ubah'])->name('pc.status');
+
+    Route::get('/pembatalan', [PengajuanController::class, 'pembatalan'])->name('pembatalan.index');
+    Route::get('/pindah-jadwal', [PengajuanController::class, 'pindahJadwal'])->name('pindah.index');
+    Route::get('/pengajuan/{pengajuan}', [PengajuanController::class, 'show'])->name('pengajuan.show');
+    Route::post('/pengajuan/{pengajuan}/setujui', [PengajuanController::class, 'setujui'])->name('pengajuan.setujui');
+    Route::post('/pengajuan/{pengajuan}/tolak', [PengajuanController::class, 'tolak'])->name('pengajuan.tolak');
+
+    Route::get('/refund', [RefundController::class, 'index'])->name('refund.index');
+    Route::post('/refund/{refund}/selesai', [RefundController::class, 'selesai'])->name('refund.selesai');
+});
+
+// Owner (wajib login sebagai owner)
 Route::middleware(['auth', EnsureRole::class . ':owner'])->prefix('owner')->name('owner.')->group(function () {
     Route::get('/', [OwnerBeranda::class, 'index'])->name('beranda');
+    Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan');
+    Route::get('/laporan/unduh', [LaporanController::class, 'csv'])->name('laporan.csv');
 });
