@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Pc;
+use App\Models\Pelanggan;
 use App\Models\PengajuanPembatalan;
 use App\Models\Refund;
 use App\Models\Voucher;
@@ -67,7 +68,9 @@ class PengajuanController extends Controller
 
         $baris = $paged->getCollection()->map(function ($p) {
             $info = $p->jenis === 'refund'
-                ? ($p->nama_bank . ' · ' . $p->no_rekening . ' a.n. ' . $p->atas_nama)
+                ? ($p->tujuan_refund === 'saldo'
+                    ? 'Saldo member · ' . $p->booking->pelanggan->id_member . ' a.n. ' . $p->booking->pelanggan->nama
+                    : $p->nama_bank . ' · ' . $p->no_rekening . ' a.n. ' . $p->atas_nama)
                 : ($p->mulai_baru_at->locale('id')->translatedFormat('d M, H:i') . ' · ' . ($p->pcBaru?->kode_pc ?? '-'));
             return [
                 'nomor' => $this->nomor($p),
@@ -75,7 +78,7 @@ class PengajuanController extends Controller
                 'pelanggan' => $p->booking->pelanggan->nama,
                 'layanan' => $p->booking->kategori->nama,
                 'info' => $info,
-                'info_label' => $p->jenis === 'refund' ? 'Rekening tujuan' : 'Jadwal & PC baru',
+                'info_label' => $p->jenis === 'refund' ? ($p->tujuan_refund === 'saldo' ? 'Tujuan refund' : 'Rekening tujuan') : 'Jadwal & PC baru',
                 'potongan' => $p->jenis === 'refund' ? 'Potongan ' . $this->persen((float) $p->persen_potongan) : null,
                 'tanggal' => $p->created_at->locale('id')->translatedFormat('d M, H:i'),
                 'status' => self::STATUS[$p->status][0],
@@ -104,6 +107,7 @@ class PengajuanController extends Controller
         $pengajuan->load('booking.pelanggan', 'booking.kategori', 'booking.pc', 'pcBaru', 'refund', 'admin');
         $b = $pengajuan->booking;
         $isRefund = $pengajuan->jenis === 'refund';
+        $keSaldo = $isRefund && $pengajuan->tujuan_refund === 'saldo';
 
         $potongan = (int) round($b->total_bayar * (float) $pengajuan->persen_potongan / 100);
         $bentrok = false;
@@ -135,9 +139,10 @@ class PengajuanController extends Controller
             'pengajuan' => [
                 'diajukan' => $pengajuan->created_at->locale('id')->translatedFormat('d F Y, H:i') . ' WIB',
                 'alasan' => $pengajuan->alasan,
-                'bank' => $pengajuan->nama_bank,
-                'rekening' => $pengajuan->no_rekening,
-                'atas_nama' => $pengajuan->atas_nama,
+                'ke_saldo' => $keSaldo,
+                'bank' => $keSaldo ? 'Saldo Member' : $pengajuan->nama_bank,
+                'rekening' => $keSaldo ? $b->pelanggan->id_member : $pengajuan->no_rekening,
+                'atas_nama' => $keSaldo ? $b->pelanggan->nama : $pengajuan->atas_nama,
                 'persen' => $this->persen((float) $pengajuan->persen_potongan),
                 'potongan' => $this->rp($potongan),
                 'refund' => $this->rp($b->total_bayar - $potongan),
@@ -172,13 +177,21 @@ class PengajuanController extends Controller
 
             if ($pengajuan->jenis === 'refund') {
                 $potongan = (int) round($booking->total_bayar * (float) $pengajuan->persen_potongan / 100);
+                $keSaldo = $pengajuan->tujuan_refund === 'saldo';
+                $jumlah = $booking->total_bayar - $potongan;
                 Refund::create([
                     'pengajuan_id' => $pengajuan->id,
                     'jumlah_dibayar' => $booking->total_bayar,
                     'potongan' => $potongan,
-                    'jumlah_refund' => $booking->total_bayar - $potongan,
-                    'status' => 'diproses',
+                    'jumlah_refund' => $jumlah,
+                    'status' => $keSaldo ? 'selesai' : 'diproses',
+                    'dikembalikan_at' => $keSaldo ? now() : null,
+                    'catatan' => $keSaldo ? 'Dikembalikan ke saldo member' : null,
                 ]);
+                if ($keSaldo) {
+                    // Refund ke saldo member langsung ditambahkan (tidak perlu transfer manual)
+                    Pelanggan::whereKey($booking->pelanggan_id)->increment('saldo', $jumlah);
+                }
                 $booking->update(['status' => 'dibatalkan']);
             } else {
                 $pc = Pc::lockForUpdate()->find($pengajuan->pc_baru_id);
@@ -212,7 +225,9 @@ class PengajuanController extends Controller
 
         return redirect()->route('admin.pengajuan.show', $pengajuan->id)->with('sukses',
             $pengajuan->jenis === 'refund'
-                ? 'Pengajuan disetujui. Booking dibatalkan dan refund masuk ke menu Pengajuan Refund.'
+                ? ($pengajuan->tujuan_refund === 'saldo'
+                    ? 'Pengajuan disetujui. Booking dibatalkan dan refund sudah ditambahkan ke saldo member.'
+                    : 'Pengajuan disetujui. Booking dibatalkan dan refund masuk ke menu Pengajuan Refund.')
                 : 'Pengajuan disetujui. Jadwal dan PC booking sudah diperbarui, voucher baru diterbitkan.');
     }
 

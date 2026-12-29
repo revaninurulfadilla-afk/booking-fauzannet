@@ -14,6 +14,9 @@ use Illuminate\Support\Collection;
  */
 class BookingRules
 {
+    /** Saldo minimum agar member dapat membuat Booking Member (Rp). */
+    public const MIN_SALDO_MEMBER = 6000;
+
     public static function jadwal(string $tanggal, string $jam, int $durasi): array
     {
         $mulai = Carbon::createFromFormat('Y-m-d H:i', "$tanggal $jam");

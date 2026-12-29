@@ -33,8 +33,8 @@
       <div class="info-baris"><span class="k">Diajukan</span><span class="v">{{ $pengajuan['diajukan'] }}</span></div>
       <div class="info-baris"><span class="k">Alasan</span><span class="v">{{ $pengajuan['alasan'] ?: '-' }}</span></div>
       @if ($isRefund)
-        <div class="info-baris"><span class="k">Bank</span><span class="v">{{ $pengajuan['bank'] }}</span></div>
-        <div class="info-baris"><span class="k">No. rekening</span><span class="v">{{ $pengajuan['rekening'] }}</span></div>
+        <div class="info-baris"><span class="k">{{ $pengajuan['ke_saldo'] ? 'Tujuan' : 'Bank' }}</span><span class="v">{{ $pengajuan['bank'] }}</span></div>
+        <div class="info-baris"><span class="k">{{ $pengajuan['ke_saldo'] ? 'ID member' : 'No. rekening' }}</span><span class="v">{{ $pengajuan['rekening'] }}</span></div>
         <div class="info-baris"><span class="k">Atas nama</span><span class="v">{{ $pengajuan['atas_nama'] }}</span></div>
         <div class="info-baris"><span class="k">Potongan ({{ $pengajuan['persen'] }})</span><span class="v">{{ $pengajuan['potongan'] }}</span></div>
         <div class="info-baris"><span class="k">Dana dikembalikan</span><span class="v" style="color:#0b5a31">{{ $pengajuan['refund'] }}</span></div>
@@ -57,7 +57,11 @@
       <h2 id="h-keputusan" class="judul-kartu mb-1">Keputusan Admin</h2>
       <p class="redup text-[14px] mb-4">
         @if ($isRefund)
-          Jika disetujui, booking dibatalkan dan data refund masuk ke menu Pengajuan Refund untuk ditransfer.
+          @if ($pengajuan['ke_saldo'])
+            Jika disetujui, booking dibatalkan dan dana refund langsung ditambahkan ke saldo member (tidak perlu transfer manual).
+          @else
+            Jika disetujui, booking dibatalkan dan data refund masuk ke menu Pengajuan Refund untuk ditransfer.
+          @endif
         @else
           Jika disetujui, jadwal dan PC booking diganti dan voucher baru diterbitkan untuk pelanggan.
         @endif

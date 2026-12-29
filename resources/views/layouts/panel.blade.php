@@ -162,9 +162,7 @@
   {{-- ===== Sidebar ===== --}}
   <aside class="sidebar n-raised rounded-[28px] p-5 flex flex-col gap-6 lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)]" id="sidebar" aria-label="Menu panel">
     <div class="flex items-center gap-3 px-1">
-      <span class="inline-grid place-items-center w-11 h-11 rounded-2xl text-white" style="background:linear-gradient(145deg,#3c7cf0,#1f55bd);box-shadow:5px 5px 11px var(--sd),-5px -5px 11px var(--sl)">
-        <span class="material-symbols-outlined text-[24px]" aria-hidden="true">wifi</span>
-      </span>
+      <img src="{{ asset('images/logo-fni.png') }}" alt="Logo PT FNI Teknologi Digital" class="w-11 h-11 object-contain">
       <div class="leading-tight">
         <p class="font-headline text-[19px] font-bold">Fauzan Net</p>
         <p class="text-[11px] font-bold tracking-widest uppercase redup">Panel {{ $peran === 'owner' ? 'Owner' : 'Admin' }}</p>

@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\DataBookingController;
 use App\Http\Controllers\Admin\StatusPcController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
+use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MidtransController;
 use App\Http\Controllers\Owner\BerandaController as OwnerBeranda;
 use App\Http\Controllers\Owner\LaporanController;
@@ -31,6 +32,11 @@ Route::get('/cek-status', [StatusController::class, 'form'])->name('status.form'
 Route::post('/cek-status', [StatusController::class, 'verifikasi'])->name('status.verifikasi');
 Route::get('/cek-status/{kode}', [StatusController::class, 'show'])->name('status.show');
 Route::post('/cek-status/{kode}/pengajuan', [PembatalanController::class, 'store'])->name('pengajuan.store');
+
+// Member (masuk dengan ID member / No HP + password)
+Route::post('/member/verifikasi', [MemberController::class, 'verifikasi'])->name('member.verifikasi');
+Route::post('/member/masuk', [MemberController::class, 'masuk'])->name('member.masuk');
+Route::post('/member/keluar', [MemberController::class, 'keluar'])->name('member.keluar');
 
 // Webhook Midtrans (tanpa CSRF)
 Route::post('/midtrans/notifikasi', [MidtransController::class, 'notifikasi'])

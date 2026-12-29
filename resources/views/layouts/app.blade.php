@@ -6,6 +6,13 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>@yield('title', 'Booking PC') — Fauzan Net</title>
   @include('partials.head-assets')
+  <style>
+    @media (max-width: 767px) {
+      body { overflow-x: hidden; }
+      h1.font-display { font-size: 28px; line-height: 36px; }
+      main { padding-left: 16px; padding-right: 16px; }
+    }
+  </style>
 </head>
 <body class="bg-light-surface text-light-on-surface font-body min-h-screen flex flex-col">
 
@@ -18,16 +25,14 @@
     $mobOff = $mobDasar . ' text-light-on-surface hover:bg-light-surface-container';
   @endphp
 
-  <header class="sticky top-0 z-30 bg-light-surface-bright/90 backdrop-blur border-b border-light-outline-variant shadow-sm">
-    <div class="max-w-6xl mx-auto px-gutter-lg h-[72px] flex items-center justify-between gap-gutter-md">
+  <header class="sticky top-0 z-30 bg-light-surface-bright/95 backdrop-blur border-b border-light-outline-variant shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 sm:px-gutter-lg h-[64px] md:h-[72px] flex items-center justify-between gap-gutter-md">
 
-      <a href="{{ route('booking.index') }}" class="flex items-center gap-gutter-md rounded-md">
-        <span class="inline-flex items-center justify-center w-11 h-11 rounded-md bg-gradient-to-br from-light-primary-container to-light-primary text-light-on-primary shadow-md">
-          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">wifi</span>
-        </span>
-        <span class="flex flex-col leading-tight">
-          <span class="font-headline text-headline-md text-light-on-surface">Fauzan Net</span>
-          <span class="font-label text-label-sm text-light-primary uppercase tracking-widest">Gaming &amp; Internet</span>
+      <a href="{{ route('booking.index') }}" class="flex items-center gap-3 rounded-md min-w-0">
+        <img src="{{ asset('images/logo-fni.png') }}" alt="Logo PT FNI Teknologi Digital" class="w-10 h-10 md:w-11 md:h-11 shrink-0 object-contain">
+        <span class="flex flex-col leading-tight min-w-0">
+          <span class="font-headline text-[20px] md:text-headline-md text-light-on-surface truncate">Fauzan Net</span>
+          <span class="font-label text-[11px] md:text-label-sm text-light-primary uppercase tracking-widest truncate">Gaming &amp; Internet</span>
         </span>
       </a>
 
@@ -51,28 +56,26 @@
         @endauth
       </nav>
 
-      <button type="button" id="btn-mobile-menu" aria-label="Buka menu navigasi" aria-expanded="false" class="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-md border border-light-outline-variant bg-light-surface-bright text-light-on-surface hover:bg-light-surface-container cursor-pointer">
-        <span class="material-symbols-outlined text-[24px]" aria-hidden="true">menu</span>
+      <button type="button" id="btn-mobile-menu" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="mobile-nav-drawer" class="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-md text-light-on-surface cursor-pointer">
+        <span id="ikon-menu" class="material-symbols-outlined text-[30px]" aria-hidden="true">menu</span>
       </button>
     </div>
 
-    <div id="mobile-nav-drawer" class="hidden md:hidden border-t border-light-outline-variant bg-light-surface-bright px-gutter-lg py-gutter-md shadow-md">
-      <nav aria-label="Navigasi Ponsel" class="flex flex-col gap-gutter-sm">
-        <a href="{{ route('booking.index') }}" class="{{ request()->routeIs('booking.*') ? $mobOn : $mobOff }}">
-          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">desktop_windows</span> Booking
+    {{-- Menu ponsel: hanya Booking dan Cek Status Booking --}}
+    <div id="mobile-nav-drawer" class="hidden md:hidden absolute left-0 right-0 top-full bg-light-surface-bright border-t border-light-outline-variant shadow-lg px-4 py-4 max-h-[calc(100vh-64px)] overflow-y-auto">
+      <nav aria-label="Navigasi Ponsel" class="rounded-2xl border border-light-outline-variant overflow-hidden bg-white">
+        <p class="px-4 py-3 font-label text-[13px] font-bold uppercase tracking-widest text-light-primary bg-info-container">Bayar &amp; Beli</p>
+        @php
+          $mItem = 'flex items-center gap-4 px-4 py-3.5 text-[17px] border-l-4';
+        @endphp
+        <a href="{{ route('booking.index') }}" class="{{ $mItem }} {{ request()->routeIs('booking.*') ? 'border-light-primary bg-info-container font-bold text-light-primary' : 'border-transparent text-light-on-surface' }}">
+          <span class="inline-grid place-items-center w-11 h-11 rounded-xl shrink-0" style="background:#fde7f0;color:#d6336c"><span class="material-symbols-outlined text-[24px]" aria-hidden="true">calendar_month</span></span>
+          Booking / Reservasi PC
         </a>
-        <a href="{{ route('status.form') }}" class="{{ request()->routeIs('status.*') ? $mobOn : $mobOff }}">
-          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">receipt_long</span> Cek Status Booking
+        <a href="{{ route('status.form') }}" class="{{ $mItem }} {{ request()->routeIs('status.*') ? 'border-light-primary bg-info-container font-bold text-light-primary' : 'border-transparent text-light-on-surface' }}">
+          <span class="inline-grid place-items-center w-11 h-11 rounded-xl shrink-0" style="background:#e6e9fb;color:#4c5bd4"><span class="material-symbols-outlined text-[24px]" aria-hidden="true">find_in_page</span></span>
+          Cek Status Booking
         </a>
-        @auth
-          <a href="{{ auth()->user()->role === 'owner' ? route('owner.beranda') : route('admin.beranda') }}" class="flex items-center justify-center gap-gutter-sm px-gutter-md py-3 rounded-md bg-navy-hero text-on-navy-hero font-label text-label-lg">
-            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">account_circle</span> Dashboard {{ auth()->user()->role }}
-          </a>
-        @else
-          <a href="{{ route('login') }}" class="flex items-center justify-center gap-gutter-sm px-gutter-md py-3 rounded-md bg-navy-hero text-on-navy-hero font-label text-label-lg">
-            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">login</span> Login
-          </a>
-        @endauth
       </nav>
     </div>
   </header>
@@ -120,13 +123,17 @@
 
   <script>
     (function () {
-      var b = document.getElementById('btn-mobile-menu'), d = document.getElementById('mobile-nav-drawer');
-      if (!b) return;
-      b.addEventListener('click', function () {
-        var hidden = d.classList.contains('hidden');
-        d.classList.toggle('hidden', !hidden);
-        b.setAttribute('aria-expanded', String(hidden));
-      });
+      var b = document.getElementById('btn-mobile-menu'), d = document.getElementById('mobile-nav-drawer'), ic = document.getElementById('ikon-menu');
+      if (!b || !d) return;
+      function atur(buka) {
+        d.classList.toggle('hidden', !buka);
+        b.setAttribute('aria-expanded', String(buka));
+        ic.textContent = buka ? 'close' : 'menu';
+      }
+      b.addEventListener('click', function (e) { e.stopPropagation(); atur(d.classList.contains('hidden')); });
+      document.addEventListener('click', function (e) { if (!d.contains(e.target)) atur(false); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') atur(false); });
+      window.addEventListener('resize', function () { if (window.innerWidth >= 768) atur(false); });
     })();
   </script>
   @stack('scripts')

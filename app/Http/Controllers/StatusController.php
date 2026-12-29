@@ -12,7 +12,11 @@ class StatusController extends Controller
     /** Halaman Cek Status Booking (hanya form pencarian). */
     public function form()
     {
-        return view('status.index', ['booking' => null]);
+        $member = MemberController::aktif();
+        $riwayat = $member
+            ? Booking::with(['kategori', 'pc'])->where('pelanggan_id', $member->id)->latest('id')->limit(20)->get()
+            : collect();
+        return view('status.index', ['booking' => null, 'member' => $member, 'riwayat' => $riwayat]);
     }
 
     /** Tombol "Cari": cocokkan kode booking + nomor WhatsApp. */
@@ -44,11 +48,15 @@ class StatusController extends Controller
     /** Menampilkan detail booking + tombol ubah jadwal / batalkan + status pengajuan. */
     public function show(string $kode)
     {
-        if (session('terverifikasi_booking') !== $kode) {
+        $booking = Booking::with(['kategori', 'pc', 'pelanggan'])->where('kode_booking', $kode)->firstOrFail();
+        $member = MemberController::aktif();
+        $memberMilik = $member && $member->id === $booking->pelanggan_id;
+
+        // Boleh dibuka: sudah verifikasi kode + WhatsApp, atau member pemilik booking
+        if (session('terverifikasi_booking') !== $kode && !$memberMilik) {
             return redirect()->route('status.form');
         }
-
-        $booking = Booking::with(['kategori', 'pc', 'pelanggan'])->where('kode_booking', $kode)->firstOrFail();
+        $isMemberBooking = $booking->kategori->isMember();
 
         // Booking yang masih menunggu bayar: cek ke Midtrans (kalau sudah dibayar, otomatis aktif)
         if ($booking->status === 'menunggu_pembayaran' && MidtransService::apakahDiatur()) {
@@ -63,8 +71,10 @@ class StatusController extends Controller
         }
 
         // Pastikan booking yang sudah aktif punya voucher + password
-        MidtransService::pastikanVoucher($booking);
-        $voucher = $booking->voucherAktif();
+        if (!$isMemberBooking) {
+            MidtransService::pastikanVoucher($booking);
+        }
+        $voucher = $isMemberBooking ? null : $booking->voucherAktif();
         $pengajuan = $booking->pengajuanTerakhir();
         $pengajuan?->load('pcBaru', 'refund');
         $aturan = $booking->bisaDibatalkan() ? BookingRules::aturanPembatalan($booking) : null;
@@ -76,6 +86,9 @@ class StatusController extends Controller
             'pengajuan' => $pengajuan,
             'aturan' => $aturan,
             'snapToken' => $snapToken,
+            'member' => $member,
+            'memberMilik' => $memberMilik,
+            'isMemberBooking' => $isMemberBooking,
             'snapJsUrl' => MidtransService::snapJsUrl(),
             'clientKey' => config('midtrans.client_key'),
         ]);

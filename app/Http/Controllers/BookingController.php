@@ -20,8 +20,11 @@ class BookingController extends Controller
     public function index()
     {
         $kategori = KategoriLayanan::where('aktif', true)->orderByDesc('tipe')->orderByDesc('tarif_per_jam')->get();
+        $member = MemberController::aktif();
         return view('booking.index', [
             'kategori' => $kategori,
+            'member' => $member,
+            'minSaldo' => BookingRules::MIN_SALDO_MEMBER,
             'snapJsUrl' => MidtransService::snapJsUrl(),
             'clientKey' => config('midtrans.client_key'),
         ]);
@@ -34,11 +37,11 @@ class BookingController extends Controller
             'kategori_layanan_id' => 'required|exists:kategori_layanan,id',
             'tanggal' => 'required|date_format:Y-m-d',
             'jam' => 'required|date_format:H:i',
-            'durasi' => 'required|integer|between:1,4',
+            'durasi' => 'nullable|integer|between:1,4',
             'kecuali_booking' => 'nullable|integer',
         ]);
         $kategori = KategoriLayanan::findOrFail($data['kategori_layanan_id']);
-        [$mulai, $selesai] = BookingRules::jadwal($data['tanggal'], $data['jam'], (int) $data['durasi']);
+        [$mulai, $selesai] = BookingRules::jadwal($data['tanggal'], $data['jam'], (int) ($data['durasi'] ?? 1));
 
         if ($pesan = BookingRules::validasiWaktu($kategori, $mulai)) {
             return response()->json(['error' => $pesan], 422);
@@ -52,32 +55,45 @@ class BookingController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        $member = MemberController::aktif();
+        $kat = KategoriLayanan::find($request->input('kategori_layanan_id'));
+        $isMember = $kat?->isMember() ?? false;
+        $perluKontak = !$member && !$isMember;
+
         $data = $request->validate([
             'kategori_layanan_id' => 'required|exists:kategori_layanan,id',
             'tanggal' => 'required|date_format:Y-m-d',
             'jam_mulai' => 'required|date_format:H:i',
-            'durasi_jam' => 'required|integer|between:1,4',
+            'durasi_jam' => $isMember ? 'nullable' : 'required|integer|between:1,4',
             'pc_id' => 'required|exists:pc,id',
-            'nama' => 'required|string|max:100',
-            'no_hp' => ['required', 'string', 'max:20', 'regex:/^[0-9+\-\s]{9,20}$/'],
-            'email' => 'required|email|max:100',
+            'nama' => $perluKontak ? 'required|string|max:100' : 'nullable',
+            'no_hp' => $perluKontak ? ['required', 'string', 'max:20', 'regex:/^[0-9+\-\s]{9,20}$/'] : 'nullable',
+            'email' => $perluKontak ? 'required|email|max:100' : 'nullable',
         ], [
             'pc_id.required' => 'Silakan pilih unit PC terlebih dahulu.',
             'no_hp.regex' => 'Nomor WhatsApp tidak valid.',
         ]);
+        $data['durasi_jam'] = $isMember ? 1 : (int) $data['durasi_jam'];
 
-        if (!MidtransService::apakahDiatur()) {
+        if ($isMember) {
+            if (!$member) {
+                throw ValidationException::withMessages(['member' => 'Silakan verifikasi akun member terlebih dahulu.']);
+            }
+            if ($member->saldo < BookingRules::MIN_SALDO_MEMBER) {
+                throw ValidationException::withMessages(['member' => 'Saldo member belum mencukupi. Saldo minimal Rp ' . number_format(BookingRules::MIN_SALDO_MEMBER, 0, ',', '.') . ' (uang muka booking).']);
+            }
+        } elseif (!MidtransService::apakahDiatur()) {
             return response()->json(['message' => 'Pembayaran Midtrans belum dikonfigurasi. Isi MIDTRANS_SERVER_KEY dan MIDTRANS_CLIENT_KEY di file .env.'], 500);
         }
 
-        $kategori = KategoriLayanan::findOrFail($data['kategori_layanan_id']);
-        [$mulai, $selesai] = BookingRules::jadwal($data['tanggal'], $data['jam_mulai'], (int) $data['durasi_jam']);
+        $kategori = $kat;
+        [$mulai, $selesai] = BookingRules::jadwal($data['tanggal'], $data['jam_mulai'], $data['durasi_jam']);
 
         if ($pesan = BookingRules::validasiWaktu($kategori, $mulai)) {
             throw ValidationException::withMessages(['jam_mulai' => $pesan]);
         }
 
-        $booking = DB::transaction(function () use ($data, $kategori, $mulai, $selesai) {
+        $booking = DB::transaction(function () use ($data, $kategori, $mulai, $selesai, $member, $isMember) {
             $pc = Pc::lockForUpdate()->findOrFail($data['pc_id']);
             if ($pc->zona !== BookingRules::zona($kategori) || $pc->status !== 'tersedia') {
                 throw ValidationException::withMessages(['pc_id' => 'PC yang dipilih tidak tersedia untuk kategori ini.']);
@@ -86,12 +102,14 @@ class BookingController extends Controller
                 throw ValidationException::withMessages(['pc_id' => 'PC tersebut baru saja dibooking orang lain pada jadwal ini. Pilih PC lain.']);
             }
 
-            $pelanggan = Pelanggan::create([
+            // Member memakai datanya sendiri; tamu membuat data pelanggan baru
+            $pelanggan = $member ?? Pelanggan::create([
                 'nama' => $data['nama'],
                 'no_hp' => preg_replace('/\D/', '', $data['no_hp']),
                 'email' => $data['email'],
             ]);
-            $total = $kategori->tarif_per_jam * (int) $data['durasi_jam'];
+            // Booking Member: uang muka dipotong dari saldo saat booking (sisa saldo dipakai saat main)
+            $total = $isMember ? BookingRules::MIN_SALDO_MEMBER : $kategori->tarif_per_jam * (int) $data['durasi_jam'];
 
             $booking = Booking::create([
                 'kode_booking' => $this->kodeUnik('FZN-' . now()->format('ymd') . '-', 4),
@@ -102,8 +120,26 @@ class BookingController extends Controller
                 'selesai_at' => $selesai,
                 'durasi_jam' => $data['durasi_jam'],
                 'total_bayar' => $total,
-                'status' => 'menunggu_pembayaran',
+                'status' => $isMember ? 'aktif' : 'menunggu_pembayaran',
             ]);
+
+            if ($isMember) {
+                // Kunci baris member agar saldo tidak terpotong ganda
+                $terkunci = Pelanggan::whereKey($member->id)->lockForUpdate()->first();
+                if ($terkunci->saldo < $total) {
+                    throw ValidationException::withMessages(['member' => 'Saldo member belum mencukupi.']);
+                }
+                $terkunci->decrement('saldo', $total);
+                Pembayaran::create([
+                    'booking_id' => $booking->id,
+                    'order_id' => $booking->kode_booking,
+                    'metode' => 'Saldo Member',
+                    'jumlah' => $total,
+                    'status' => 'berhasil',
+                    'dibayar_at' => now(),
+                ]);
+                return $booking;
+            }
 
             Pembayaran::create([
                 'booking_id' => $booking->id,
@@ -115,6 +151,11 @@ class BookingController extends Controller
 
             return $booking;
         });
+
+        if ($isMember) {
+            session(['terverifikasi_booking' => $booking->kode_booking]);
+            return response()->json(['kode_booking' => $booking->kode_booking, 'redirect' => route('status.show', $booking->kode_booking)]);
+        }
 
         try {
             $token = MidtransService::buatTokenSnap($booking);

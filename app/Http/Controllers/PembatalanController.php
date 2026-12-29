@@ -15,8 +15,10 @@ class PembatalanController extends Controller
     /** Mengisi form pembatalan: refund atau pindah jadwal. */
     public function store(Request $request, string $kode)
     {
-        abort_unless(session('terverifikasi_booking') === $kode, 403, 'Silakan verifikasi kode booking Anda terlebih dahulu.');
         $booking = Booking::with(['kategori', 'pc', 'pelanggan'])->where('kode_booking', $kode)->firstOrFail();
+        $member = MemberController::aktif();
+        $memberMilik = $member && $member->id === $booking->pelanggan_id;
+        abort_unless(session('terverifikasi_booking') === $kode || $memberMilik, 403, 'Silakan verifikasi kode booking Anda terlebih dahulu.');
 
         // Mengecek aturan pembatalan
         $info = BookingRules::aturanPembatalan($booking);
@@ -28,8 +30,14 @@ class PembatalanController extends Controller
         $rules = [
             'alasan' => 'required|string|max:255',
             'jenis' => 'required|in:refund,pindah_jadwal',
+            'tujuan_refund' => 'nullable|in:rekening,saldo',
         ];
-        if ($request->input('jenis') === 'refund') {
+        // Member: refund selalu ke saldo (setelah dikonfirmasi admin). Tamu: ke rekening.
+        $keSaldo = $request->input('jenis') === 'refund' && $memberMilik;
+        if ($keSaldo && !$memberMilik) {
+            throw ValidationException::withMessages(['tujuan_refund' => 'Refund ke saldo hanya untuk member. Silakan masuk sebagai member atau pilih rekening.']);
+        }
+        if ($request->input('jenis') === 'refund' && !$keSaldo) {
             $rules += [
                 'nama_bank' => 'required|string|max:50',
                 'no_rekening' => ['required', 'string', 'max:30', 'regex:/^[0-9\-\s]{5,30}$/'],
@@ -58,7 +66,7 @@ class PembatalanController extends Controller
             throw ValidationException::withMessages(['jenis' => 'Pada waktu ini pindah jadwal tidak tersedia.']);
         }
 
-        DB::transaction(function () use ($booking, $data, $info) {
+        DB::transaction(function () use ($booking, $data, $info, $keSaldo) {
             $payload = [
                 'booking_id' => $booking->id,
                 'alasan' => $data['alasan'],
@@ -67,8 +75,11 @@ class PembatalanController extends Controller
                 'status' => 'menunggu',
             ];
 
-            if ($data['jenis'] === 'refund') {
+            if ($data['jenis'] === 'refund' && $keSaldo) {
+                $payload += ['tujuan_refund' => 'saldo'];
+            } elseif ($data['jenis'] === 'refund') {
                 $payload += [
+                    'tujuan_refund' => 'rekening',
                     'nama_bank' => $data['nama_bank'],
                     'no_rekening' => preg_replace('/\s/', '', $data['no_rekening']),
                     'atas_nama' => $data['atas_nama'],

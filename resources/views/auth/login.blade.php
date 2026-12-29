@@ -90,9 +90,7 @@
     <section class="neu-panel relative hidden md:flex flex-col justify-between p-10 min-h-[560px]" aria-hidden="true">
       <div>
         <div class="flex items-center gap-3">
-          <span class="inline-grid place-items-center w-11 h-11 rounded-2xl text-white" style="background:linear-gradient(145deg,#3c7cf0,#1f55bd);box-shadow:5px 5px 12px var(--panel-dark),-5px -5px 12px var(--panel-light)">
-            <span class="material-symbols-outlined text-[24px]">wifi</span>
-          </span>
+          <img src="{{ asset('images/logo-fni.png') }}" alt="Logo PT FNI Teknologi Digital" class="w-11 h-11 object-contain">
           <span class="font-headline text-[22px] font-bold" style="color:var(--ink)">Fauzan Net</span>
         </div>
         <p class="mt-4 font-body text-[15px] leading-6" style="color:var(--mute)">Panel pengelola layanan warnet<br>untuk Admin dan Owner.</p>
@@ -101,7 +99,7 @@
       {{-- gugus bentuk timbul (ilustrasi asli, bukan gambar tempelan) --}}
       <div class="relative mx-auto w-full max-w-[340px] h-[290px]">
         <span class="shape shape-ring rounded-full" style="width:230px;height:230px;left:55px;top:30px"></span>
-        <span class="shape rounded-full melayang" style="width:150px;height:150px;left:95px;top:70px"><span class="material-symbols-outlined" style="font-size:72px">wifi</span></span>
+        <span class="shape rounded-full melayang" style="width:150px;height:150px;left:95px;top:70px"><img src="{{ asset('images/logo-fni.png') }}" alt="" class="object-contain" style="width:92px;height:92px"></span>
         <span class="shape rounded-[26px] melayang-2" style="width:96px;height:96px;left:0;top:10px"><span class="material-symbols-outlined" style="font-size:44px">desktop_windows</span></span>
         <span class="shape rounded-[26px] melayang" style="width:86px;height:86px;right:0;bottom:10px"><span class="material-symbols-outlined" style="font-size:40px">sports_esports</span></span>
         <span class="shape rounded-full melayang-2" style="width:150px;height:58px;left:8px;bottom:8px;border-radius:999px"><span class="material-symbols-outlined" style="font-size:32px">keyboard</span></span>
@@ -117,7 +115,7 @@
     {{-- ===== Panel kanan: formulir ===== --}}
     <section class="p-7 sm:p-12 flex flex-col justify-center">
       <div class="md:hidden flex items-center gap-3 mb-8">
-        <span class="inline-grid place-items-center w-11 h-11 rounded-2xl text-white" style="background:linear-gradient(145deg,#3c7cf0,#1f55bd)"><span class="material-symbols-outlined text-[24px]">wifi</span></span>
+        <img src="{{ asset('images/logo-fni.png') }}" alt="Logo PT FNI Teknologi Digital" class="w-11 h-11 object-contain">
         <span class="font-headline text-[20px] font-bold">Fauzan Net</span>
       </div>
 

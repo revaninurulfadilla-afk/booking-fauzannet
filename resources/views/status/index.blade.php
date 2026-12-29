@@ -48,9 +48,56 @@
     </form>
   </section>
 
+  {{-- Member: masuk / riwayat booking --}}
+  @if (!$booking)
+    @if ($member)
+      <section class="bg-light-surface-bright rounded-lg border border-light-outline-variant shadow-md p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-md flex-wrap">
+          <div>
+            <p class="font-label text-label-sm text-light-on-surface-variant uppercase tracking-widest">Akun member</p>
+            <p class="font-headline text-title-md text-light-on-surface">{{ $member->nama }} <span class="font-mono text-mono-md text-light-on-surface-variant">· {{ $member->id_member }}</span></p>
+            <p class="font-body text-body-md text-light-on-surface-variant">Saldo: <strong class="text-light-on-surface">{{ $member->saldo_label }}</strong></p>
+          </div>
+          <form method="POST" action="{{ route('member.keluar') }}">@csrf
+            <button type="submit" class="px-gutter-md py-2 rounded-DEFAULT border border-light-outline-variant font-label text-label-md text-light-on-surface hover:bg-light-surface-container cursor-pointer">Keluar</button>
+          </form>
+        </div>
+        <div class="flex flex-col gap-gutter-sm">
+          <p class="font-label text-label-md text-light-on-surface">Riwayat booking saya</p>
+          @forelse ($riwayat as $r)
+            <a href="{{ route('status.show', $r->kode_booking) }}" class="flex items-center justify-between gap-gutter-md p-gutter-md rounded-md border border-light-outline-variant hover:border-light-primary transition-colors">
+              <div class="min-w-0">
+                <p class="font-mono text-mono-md text-light-on-surface font-bold">{{ $r->kode_booking }}</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant truncate">{{ $r->kategori->nama }} · {{ $r->pc->kode_pc }} · {{ $r->mulai_at->locale('id')->translatedFormat('d M Y, H:i') }}</p>
+              </div>
+              <span class="shrink-0 px-2.5 py-1 rounded-full font-label text-label-sm {{ $r->status_badge }}">{{ $r->status_label }}</span>
+            </a>
+          @empty
+            <p class="font-body text-body-sm text-light-on-surface-variant">Belum ada booking.</p>
+          @endforelse
+        </div>
+      </section>
+    @else
+      <section class="bg-light-surface-bright rounded-lg border border-light-outline-variant shadow-sm p-gutter-lg flex flex-col gap-gutter-md">
+        <p class="font-headline text-title-md text-light-on-surface">Sudah jadi member?</p>
+        <p class="font-body text-body-sm text-light-on-surface-variant">Masuk untuk melihat riwayat booking dan mengajukan refund ke saldo member.</p>
+        @if ($errors->has('member'))
+          <p class="rounded-DEFAULT bg-light-error-container text-light-on-error-container px-gutter-md py-2 font-label text-label-md" role="alert">{{ $errors->first('member') }}</p>
+        @endif
+        <form method="POST" action="{{ route('member.masuk') }}" class="flex flex-col gap-gutter-md">
+          @csrf
+          <input name="ident" type="text" required value="{{ old('ident') }}" placeholder="ID member atau nomor HP" aria-label="ID member atau nomor HP" class="{{ $inputPlain }}">
+          <input name="password" type="password" required placeholder="Password" aria-label="Password" class="{{ $inputPlain }}">
+          <button type="submit" class="self-end px-gutter-xl py-2.5 rounded-DEFAULT bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container transition-colors cursor-pointer">Masuk Member</button>
+        </form>
+      </section>
+    @endif
+  @endif
+
   @if ($booking)
   @php
     $st = $booking->status;
+    $isMemberBooking = $isMemberBooking ?? false;
     $judul = [
       'menunggu_pembayaran' => 'MENUNGGU PEMBAYARAN', 'aktif' => 'TERJADWAL', 'diajukan_batal' => 'PENGAJUAN DIPROSES',
       'dibatalkan' => 'DIBATALKAN', 'pindah_jadwal' => 'JADWAL DIPINDAH', 'selesai' => 'SELESAI', 'kedaluwarsa' => 'KEDALUWARSA',
@@ -151,6 +198,14 @@
           </div>
         @endif
 
+        {{-- Booking Member: self-check-in --}}
+        @if ($isMemberBooking && in_array($st, ['aktif', 'selesai'], true))
+          <div class="rounded-md p-gutter-md" style="background:#f5eaff;border:1px solid #e3c9fb;color:#5b1d8f">
+            <p class="font-label text-label-md flex items-center gap-1"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">login</span> Self-check-in aktif</p>
+            <p class="font-body text-body-sm mt-1">Login langsung di {{ $booking->pc->kode_pc }} dengan akun member Anda. Uang muka Rp {{ number_format($booking->total_bayar, 0, ',', '.') }} sudah dipotong dari saldo; durasi bermain mengikuti sisa saldo. Datang 15 menit lebih awal; PC dilepas bila belum check-in 30 menit setelah jadwal.</p>
+          </div>
+        @endif
+
         {{-- Ubah jadwal / batalkan --}}
         @if ($booking->bisaDibatalkan())
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md pt-gutter-md border-t border-light-outline-variant">
@@ -217,7 +272,15 @@
 
           {{-- Panel refund --}}
           <div id="panel-refund" class="flex flex-col gap-gutter-md p-gutter-md rounded-md bg-light-surface-container-low border border-light-outline-variant">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+            @if ($memberMilik ?? false)
+              {{-- Member: refund selalu ke saldo, setelah pengajuan dikonfirmasi admin --}}
+              <input type="hidden" name="tujuan_refund" value="saldo">
+              <div class="rounded-md p-gutter-md flex items-start gap-gutter-sm" style="background:#f8f1ff;border:1px solid #e6d3fb;color:#5b1d8f">
+                <span class="material-symbols-outlined text-[20px] mt-0.5" aria-hidden="true">account_balance_wallet</span>
+                <p class="font-body text-body-sm">Dana refund dikembalikan ke <strong>saldo member</strong> setelah pengajuan dikonfirmasi admin.</p>
+              </div>
+            @endif
+            <div id="bank-fields" class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md {{ ($memberMilik ?? false) ? 'hidden' : '' }}">
               <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">Bank / E-Wallet</span>
                 <input type="text" name="nama_bank" value="{{ old('nama_bank') }}" placeholder="Contoh: BCA" class="{{ $inputPlain }}"></label>
               <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">Nomor Rekening Tujuan</span>
@@ -306,8 +369,13 @@
           <div class="rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md flex flex-col gap-gutter-sm">
             @if ($isRefund)
               <div class="flex items-start justify-between gap-gutter-md font-body text-body-md">
-                <span class="text-light-on-surface-variant">Rekening tujuan</span>
-                <span class="text-right text-light-on-surface font-label">{{ $pengajuan->nama_bank }} · {{ $pengajuan->no_rekening }}<br><span class="font-body text-body-sm text-light-on-surface-variant">a.n. {{ $pengajuan->atas_nama }}</span></span>
+                @if ($pengajuan->tujuan_refund === 'saldo')
+                  <span class="text-light-on-surface-variant">Tujuan refund</span>
+                  <span class="text-right text-light-on-surface font-label">Saldo member</span>
+                @else
+                  <span class="text-light-on-surface-variant">Rekening tujuan</span>
+                  <span class="text-right text-light-on-surface font-label">{{ $pengajuan->nama_bank }} · {{ $pengajuan->no_rekening }}<br><span class="font-body text-body-sm text-light-on-surface-variant">a.n. {{ $pengajuan->atas_nama }}</span></span>
+                @endif
               </div>
               <div class="flex items-center justify-between gap-gutter-md font-body text-body-md">
                 <span class="text-light-on-surface-variant">Potongan</span>
@@ -341,7 +409,7 @@
                 @if ($ps === 'ditolak')
                   {{ $pengajuan->alasan_penolakan ?: 'Pengajuan ditolak oleh Admin.' }}
                 @elseif ($ps === 'disetujui')
-                  {{ $isRefund ? 'Pengajuan disetujui. Dana refund akan dikembalikan ke rekening Anda.' : 'Pengajuan disetujui. Jadwal dan PC Anda sudah diperbarui.' }}
+                  {{ $isRefund ? ($pengajuan->tujuan_refund === 'saldo' ? 'Pengajuan disetujui. Dana refund sudah ditambahkan ke saldo member Anda.' : 'Pengajuan disetujui. Dana refund akan dikembalikan ke rekening Anda.') : 'Pengajuan disetujui. Jadwal dan PC Anda sudah diperbarui.' }}
                 @else
                   Pengajuan Anda sedang ditinjau oleh Admin. Cek halaman ini secara berkala untuk melihat keputusannya.
                 @endif
