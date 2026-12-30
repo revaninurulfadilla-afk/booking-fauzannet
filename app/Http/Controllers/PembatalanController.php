@@ -37,12 +37,15 @@ class PembatalanController extends Controller
         if ($keSaldo && !$memberMilik) {
             throw ValidationException::withMessages(['tujuan_refund' => 'Refund ke saldo hanya untuk member. Silakan masuk sebagai member atau pilih rekening.']);
         }
-        if ($request->input('jenis') === 'refund' && !$keSaldo) {
-            $rules += [
-                'nama_bank' => 'required|string|max:50',
-                'no_rekening' => ['required', 'string', 'max:30', 'regex:/^[0-9\-\s]{5,30}$/'],
-                'atas_nama' => 'required|string|max:100',
-            ];
+        if ($request->input('jenis') === 'refund') {
+            // Member: dana kembali ke saldo, tidak perlu rekening. Tamu: wajib isi rekening.
+            if (!$keSaldo) {
+                $rules += [
+                    'nama_bank' => 'required|string|max:50',
+                    'no_rekening' => ['required', 'string', 'max:30', 'regex:/^[0-9\-\s]{5,30}$/'],
+                    'atas_nama' => 'required|string|max:100',
+                ];
+            }
         } else {
             $rules += [
                 'tanggal_baru' => 'required|date_format:Y-m-d',
