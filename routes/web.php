@@ -86,4 +86,5 @@ Route::middleware(['auth', EnsureRole::class . ':owner'])->prefix('owner')->name
     Route::get('/', [OwnerBeranda::class, 'index'])->name('beranda');
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan');
     Route::get('/laporan/unduh', [LaporanController::class, 'csv'])->name('laporan.csv');
+    Route::get('/laporan/pdf', [LaporanController::class, 'pdf'])->name('laporan.pdf');
 });

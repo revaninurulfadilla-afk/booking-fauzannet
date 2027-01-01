@@ -7,6 +7,7 @@ use App\Models\Booking;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class LaporanController extends Controller
 {
@@ -158,6 +159,7 @@ class LaporanController extends Controller
                 'sekarang' => $paged->currentPage(), 'terakhir' => $paged->lastPage(), 'total' => $paged->total(),
                 'sebelumnya' => $paged->previousPageUrl(), 'berikutnya' => $paged->nextPageUrl(),
             ],
+            'urlPdf' => route('owner.laporan.pdf', ['dari' => $dari->format('Y-m-d'), 'sampai' => $sampai->format('Y-m-d')]),
             'urlCsv' => route('owner.laporan.csv', ['dari' => $dari->format('Y-m-d'), 'sampai' => $sampai->format('Y-m-d')]),
         ]);
     }
@@ -185,5 +187,60 @@ class LaporanController extends Controller
             fputcsv($f, ['', '', '', '', 'TOTAL', $total], ';');
             fclose($f);
         }, $nama, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** Unduh laporan periode ini sebagai PDF (ringkasan + rekap + daftar transaksi). */
+    public function pdf(Request $request)
+    {
+        [$dari, $sampai] = $this->rentang($request);
+
+        $pendapatan = (int) $this->dasarTransaksi($dari, $sampai)->sum('p.jumlah');
+        $jmlBooking = (int) $this->dasarTransaksi($dari, $sampai)->distinct()->count('p.booking_id');
+        $refundSelesai = (int) DB::table('refund')->where('status', 'selesai')->whereBetween('dikembalikan_at', [$dari, $sampai])->sum('jumlah_refund');
+
+        $layanan = $this->dasarTransaksi($dari, $sampai)
+            ->selectRaw('k.nama as nama, COUNT(DISTINCT p.booking_id) as jml, SUM(p.jumlah) as total')
+            ->groupBy('k.nama')->orderByDesc('total')->get()
+            ->map(fn ($r) => ['nama' => $r->nama, 'jumlah' => (int) $r->jml, 'total' => $this->rp((int) $r->total)])->all();
+
+        $metode = $this->dasarTransaksi($dari, $sampai)
+            ->selectRaw('p.metode as nama, COUNT(*) as jml, SUM(p.jumlah) as total')
+            ->groupBy('p.metode')->orderByDesc('total')->get()
+            ->map(fn ($r) => ['nama' => str_replace('_', ' ', ucfirst((string) $r->nama)), 'jumlah' => (int) $r->jml, 'total' => $this->rp((int) $r->total)])->all();
+
+        $hitung = Booking::whereBetween('created_at', [$dari, $sampai])->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+        $statusBooking = [];
+        foreach (Booking::STATUS_LABEL as $kunci => $label) {
+            $statusBooking[] = ['label' => $label, 'jumlah' => (int) ($hitung[$kunci] ?? 0)];
+        }
+
+        $transaksi = $this->dasarTransaksi($dari, $sampai)
+            ->select('p.dibayar_at', 'p.metode', 'p.jumlah', 'b.kode_booking', 'pl.nama as pelanggan', 'k.nama as layanan')
+            ->orderBy('p.dibayar_at')->limit(500)->get()
+            ->map(fn ($t) => [
+                'waktu' => Carbon::parse($t->dibayar_at)->format('d/m/Y H:i'),
+                'kode' => $t->kode_booking,
+                'pelanggan' => $t->pelanggan,
+                'layanan' => $t->layanan,
+                'metode' => str_replace('_', ' ', ucfirst((string) $t->metode)),
+                'jumlah' => $this->rp($t->jumlah),
+            ])->all();
+
+        $pdf = Pdf::loadView('owner.laporan-pdf', [
+            'rentangLabel' => $dari->locale('id')->translatedFormat('d F Y') . ' s/d ' . $sampai->locale('id')->translatedFormat('d F Y'),
+            'dicetak' => now()->locale('id')->translatedFormat('d F Y, H:i'),
+            'stat' => [
+                'pendapatan' => $this->rp($pendapatan),
+                'refund' => $this->rp($refundSelesai),
+                'bersih' => $this->rp($pendapatan - $refundSelesai),
+                'booking' => $jmlBooking,
+            ],
+            'layanan' => $layanan,
+            'metode' => $metode,
+            'statusBooking' => $statusBooking,
+            'transaksi' => $transaksi,
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->download('laporan-fauzannet-' . $dari->format('Ymd') . '-' . $sampai->format('Ymd') . '.pdf');
     }
 }

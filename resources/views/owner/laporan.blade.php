@@ -36,7 +36,10 @@
         <input id="sampai" type="date" name="sampai" value="{{ $sampaiInput }}" class="n-field mt-1" style="min-width:180px">
       </div>
       <button type="submit" class="btn-n btn-utama"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">search</span> Tampilkan</button>
-      <a href="{{ $urlCsv }}" class="btn-n sm:ml-auto"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">download</span> Unduh CSV</a>
+      <div class="flex flex-wrap gap-2 sm:ml-auto">
+        <a href="{{ $urlPdf }}" class="btn-n"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">picture_as_pdf</span> Unduh PDF</a>
+        <a href="{{ $urlCsv }}" class="btn-n"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">download</span> Unduh CSV</a>
+      </div>
     </div>
   </form>
 
@@ -46,7 +49,7 @@
         <span class="ikon-tile ikon-{{ $warna }}"><span class="material-symbols-outlined text-[28px]" aria-hidden="true">{{ $ikon }}</span></span>
         <div class="leading-tight min-w-0">
           <p class="text-[13px] font-semibold redup">{{ $label }}</p>
-          <p class="font-display text-[24px] font-bold leading-8 break-words">{{ $nilai }}</p>
+          <p class="font-display text-[22px] font-bold leading-8 whitespace-nowrap">{{ $nilai }}</p>
           <p class="text-[12px] redup">{{ $ket }}</p>
         </div>
       </div>
