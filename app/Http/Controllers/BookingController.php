@@ -61,7 +61,7 @@ class BookingController extends Controller
         $perluKontak = !$member && !$isMember;
 
         $data = $request->validate([
-            'kategori_layanan_id' => 'required|exists:kategori_layanan,id',
+            'kategori_layanan_id' => 'required|exists:kategori_layanan,id,aktif,1',
             'tanggal' => 'required|date_format:Y-m-d',
             'jam_mulai' => 'required|date_format:H:i',
             'durasi_jam' => $isMember ? 'nullable' : 'required|integer|between:1,4',
@@ -70,6 +70,7 @@ class BookingController extends Controller
             'no_hp' => $perluKontak ? ['required', 'string', 'max:20', 'regex:/^[0-9+\-\s]{9,20}$/'] : 'nullable',
             'email' => $perluKontak ? 'required|email|max:100' : 'nullable',
         ], [
+            'kategori_layanan_id.exists' => 'Kategori layanan tidak tersedia. Silakan pilih kategori lain.',
             'pc_id.required' => 'Silakan pilih unit PC terlebih dahulu.',
             'no_hp.regex' => 'Nomor WhatsApp tidak valid.',
         ]);

@@ -141,6 +141,7 @@
         ['Dashboard', 'space_dashboard', 'admin.beranda', true, 'blue'],
         ['Booking', 'event_note', 'admin.booking.index', true, 'amber'],
         ['Status PC', 'computer', 'admin.pc.index', true, 'green'],
+        ['Kategori & Tarif', 'sell', 'admin.kategori.index', true, 'blue'],
         ['Pengajuan Pembatalan', 'cancel', 'admin.pembatalan.index', true, 'rose'],
         ['Pengajuan Refund', 'payments', 'admin.refund.index', true, 'blue'],
         ['Pengajuan Pindah Jadwal', 'event_repeat', 'admin.pindah.index', true, 'amber'],

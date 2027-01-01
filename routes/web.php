@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\BerandaController as AdminBeranda;
 use App\Http\Controllers\Admin\PengajuanController;
 use App\Http\Controllers\Admin\RefundController;
 use App\Http\Controllers\Admin\DataBookingController;
+use App\Http\Controllers\Admin\KategoriController;
 use App\Http\Controllers\Admin\StatusPcController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
@@ -65,6 +66,10 @@ Route::middleware(['auth', EnsureRole::class . ':admin'])->prefix('admin')->name
 
     Route::get('/status-pc', [StatusPcController::class, 'index'])->name('pc.index');
     Route::post('/status-pc/{pc}', [StatusPcController::class, 'ubah'])->name('pc.status');
+
+    Route::get('/kategori', [KategoriController::class, 'index'])->name('kategori.index');
+    Route::post('/kategori', [KategoriController::class, 'store'])->name('kategori.store');
+    Route::post('/kategori/{kategori}', [KategoriController::class, 'update'])->name('kategori.update');
 
     Route::get('/pembatalan', [PengajuanController::class, 'pembatalan'])->name('pembatalan.index');
     Route::get('/pindah-jadwal', [PengajuanController::class, 'pindahJadwal'])->name('pindah.index');
